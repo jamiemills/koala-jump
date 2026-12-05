@@ -1,0 +1,12 @@
+{
+  "name": "koala-jump-enhanced",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Koala Jump endless enhanced build",
+  "scripts": {
+    "start": "node server/server.js --mode=beta --port=4318",
+    "public": "node server/server.js --mode=public --port=4317",
+    "classic": "node server/server.js --mode=classic --port=4317",
+    "test": "node --test"
+  }
+}
