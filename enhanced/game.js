@@ -25,6 +25,7 @@
   const metaThemeEl = document.getElementById('meta-theme');
   const soundButton = document.getElementById('btn-sound');
   const pauseButton = document.getElementById('btn-pause');
+  const attackButton = document.getElementById('btn-attack');
   const liveRegion = document.getElementById('live-region');
 
   const Sound = window.GameAudio;
@@ -68,7 +69,7 @@
   const FACTBOOK_KEY = 'koala-jump-v2-factbook';
   const TUTORIAL_KEY = 'koala-jump-v2-tutorial';
   const DAILY_PREFIX = 'koala-jump-v2-daily-';
-  const DEFAULT_SETTINGS = { volume: 85, quality: 'auto' };
+  const DEFAULT_SETTINGS = { volume: 85, quality: 'auto', attack: false };
   const DEVICE_CLASS = detectDeviceClass();
   let layoutPreference = readStorage(LAYOUT_KEY, 'auto');
   if (layoutPreference !== 'auto' && layoutPreference !== 'portrait' && layoutPreference !== 'landscape') {
@@ -121,7 +122,8 @@
     const volume = Number(stored.volume);
     return {
       volume: Number.isFinite(volume) ? Math.max(0, Math.min(100, volume)) : DEFAULT_SETTINGS.volume,
-      quality: stored.quality === 'low' || stored.quality === 'medium' || stored.quality === 'high' ? stored.quality : 'auto'
+      quality: stored.quality === 'low' || stored.quality === 'medium' || stored.quality === 'high' ? stored.quality : 'auto',
+      attack: stored.attack === true
     };
   }
 
@@ -215,6 +217,8 @@
     bossMet: [],
     obstacles: [],
     boss: null,
+    projectiles: [],
+    attackCooldown: 0,
     particles: [],
     popups: [],
     invincible: 0,
@@ -1301,6 +1305,8 @@
     state.bossFought = null;
     state.obstacles.length = 0;
     state.boss = null;
+    state.projectiles.length = 0;
+    state.attackCooldown = 0;
     state.particles.length = 0;
     state.popups.length = 0;
     state.pendingEnd = null;
@@ -1318,6 +1324,7 @@
 
     hideOverlay();
     setHudVisible(true);
+    updateAttackUI();
     renderHearts();
     applyLevelChrome(level);
     lastHudPercent = -1;
@@ -1423,6 +1430,7 @@
     Sound.setBoss(false);
     hideBanner();
     setHudVisible(false);
+    updateAttackUI();
     canvas.classList.remove('is-playable');
     flashEl.classList.remove('is-on');
 
@@ -1507,6 +1515,7 @@
 
   function showLevelComplete() {
     state.mode = 'levelComplete';
+    updateAttackUI();
     finalizeBest();
     releaseWakeLock();
     Sound.stopMusic();
@@ -1557,6 +1566,7 @@
 
   function showGameOver() {
     state.mode = 'gameOver';
+    updateAttackUI();
     finalizeBest();
     releaseWakeLock();
     Sound.stopMusic();
@@ -1707,6 +1717,12 @@
     } else if (action === 'sound-test') {
       Sound.ensure();
       Sound.fanfare();
+    } else if (action === 'toggle-attack') {
+      state.settings.attack = !state.settings.attack;
+      saveSettings();
+      updateSettingsUi();
+      updateAttackUI();
+      announce(state.settings.attack ? 'Attack button on. Spit at hazards. Bosses need three hits.' : 'Attack button off.');
     } else if (action === 'buy-cosmetic' && target) {
       const item = cosmeticDefinition(target.dataset.cosmetic);
       if (item && !cosmeticOwned(item.id) && state.wallet >= item.cost) {
@@ -2097,6 +2113,12 @@
     if (muteLabel) {
       muteLabel.textContent = Sound.isMuted() ? 'Sound off' : 'Sound on';
     }
+    const attackToggle = document.getElementById('attack-toggle');
+    if (attackToggle) {
+      attackToggle.textContent = state.settings.attack ? 'On' : 'Off';
+      attackToggle.setAttribute('aria-pressed', String(state.settings.attack));
+      attackToggle.classList.toggle('is-on', state.settings.attack);
+    }
   }
 
   function showSettings(returnTo) {
@@ -2119,6 +2141,10 @@
       + '    <button class="quality-option" type="button" data-action="quality" data-quality="low">Low</button>'
       + '    <button class="quality-option" type="button" data-action="quality" data-quality="medium">Medium</button>'
       + '    <button class="quality-option" type="button" data-action="quality" data-quality="high">High</button>'
+      + '  </div>'
+      + '  <div class="settings-row">'
+      + '    <div class="settings-copy"><strong>Attack button</strong><span>Spit or throw at hazards. Bosses need three hits.</span></div>'
+      + '    <button id="attack-toggle" class="attack-toggle' + (state.settings.attack ? ' is-on' : '') + '" type="button" data-action="toggle-attack" aria-pressed="' + state.settings.attack + '">' + (state.settings.attack ? 'On' : 'Off') + '</button>'
       + '  </div>'
       + '  <div class="actions">'
       + '    <div class="actions-row">'
@@ -2445,6 +2471,7 @@
       return;
     }
     state.mode = 'paused';
+    updateAttackUI();
     koala.jumpHeld = false;
     koala.jumpBuffer = 0;
     state.shake = 0;
@@ -2461,6 +2488,7 @@
     }
     state.mode = 'playing';
     hideOverlay();
+    updateAttackUI();
     requestWakeLock();
     Sound.startScene(state.levelCache);
     Sound.setBoss(state.phase === 'bossWarning' || state.phase === 'boss' || state.phase === 'bossRetry');
@@ -2524,6 +2552,169 @@
     state.hasEverJumped = true;
     Sound.jump();
     spawnDust(koala.x - 14, groundY - 1, 4, state.levelCache.dust, 0.65);
+  }
+
+  function updateAttackUI() {
+    if (!attackButton) {
+      return;
+    }
+    const visible = Boolean(state.settings.attack) && state.mode === 'playing';
+    const cooling = state.attackCooldown > 0;
+    attackButton.classList.toggle('is-hidden', !visible);
+    attackButton.classList.toggle('is-cooling', cooling);
+    attackButton.disabled = cooling;
+    attackButton.setAttribute('aria-hidden', String(!visible));
+  }
+
+  function performAttack() {
+    if (!state.settings.attack || state.mode !== 'playing' || state.attackCooldown > 0) {
+      return;
+    }
+    state.attackCooldown = 0.6;
+    const underwater = state.levelCache.physics === 'water';
+    state.projectiles.push({
+      x: koala.x + 34,
+      y: koala.y - 48 * koala.scale,
+      vx: 760,
+      life: 1.35,
+      phase: 0,
+      type: underwater ? 'bubble' : 'seed'
+    });
+    koala.squash = 0.94;
+    Sound.attack();
+    updateAttackUI();
+  }
+
+  function projectileHitsObstacle(projectile, obstacle) {
+    const left = obstacle.x - obstacle.w * 0.5;
+    const top = groundY - obstacle.h;
+    return projectile.x > left - 6 && projectile.x < left + obstacle.w + 6 &&
+      projectile.y > top - 32 && projectile.y < groundY + 8;
+  }
+
+  function updateProjectiles(dt) {
+    for (let i = state.projectiles.length - 1; i >= 0; i -= 1) {
+      const projectile = state.projectiles[i];
+      projectile.x += projectile.vx * dt;
+      projectile.life -= dt;
+      projectile.phase += dt * 9;
+      if (projectile.life <= 0 || projectile.x > viewWidth + 80) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+      let hit = false;
+      for (let j = state.obstacles.length - 1; j >= 0; j -= 1) {
+        const obstacle = state.obstacles[j];
+        if (projectileHitsObstacle(projectile, obstacle)) {
+          state.obstacles.splice(j, 1);
+          state.score += 5;
+          state.levelKangaroos += 1;
+          state.runKangaroos += 1;
+          state.popups.push({
+            x: projectile.x,
+            y: projectile.y - 8,
+            text: '+5',
+            life: 0.75,
+            maxLife: 0.75,
+            size: 14,
+            color: '#ffe6b0'
+          });
+          spawnSparkles(projectile.x, projectile.y, 5, '#ffe49a');
+          Sound.point();
+          updateHud(false);
+          hit = true;
+          break;
+        }
+      }
+      if (!hit && state.boss) {
+        const boss = state.boss;
+        const left = boss.x - boss.w * 0.55;
+        const top = groundY - boss.h;
+        if (projectile.x > left - 8 && projectile.x < left + boss.w * 1.1 + 8 &&
+            projectile.y > top - 20 && projectile.y < groundY + 8) {
+          boss.attackHits = (boss.attackHits || 0) + 1;
+          boss.attackFlash = 0.24;
+          state.shake = reduceMotion ? 0 : 8;
+          spawnSparkles(projectile.x, projectile.y, 8, '#ffb26b');
+          Sound.bossHit();
+          hit = true;
+          if (boss.attackHits >= 3) {
+            showBanner('Boss chased off!', 'THREE HITS', 'gold', 1200);
+            bossPassed();
+          } else {
+            state.popups.push({
+              x: boss.x,
+              y: groundY - boss.h - 24,
+              text: (3 - boss.attackHits) + ' TO GO',
+              life: 0.9,
+              maxLife: 0.9,
+              size: 17,
+              color: '#ffd8a0'
+            });
+          }
+        }
+      }
+      if (hit) {
+        state.projectiles.splice(i, 1);
+      }
+    }
+  }
+
+  function drawProjectiles() {
+    for (let i = 0; i < state.projectiles.length; i += 1) {
+      const projectile = state.projectiles[i];
+      ctx.save();
+      ctx.translate(projectile.x, projectile.y);
+      ctx.rotate(Math.sin(projectile.phase) * 0.35);
+      if (projectile.type === 'bubble') {
+        ctx.fillStyle = 'rgba(210,250,255,0.65)';
+        ctx.strokeStyle = 'rgba(160,235,248,0.95)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f2ffff';
+        ctx.beginPath();
+        ctx.arc(-2.5, -2.5, 2, 0, TAU);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffe08a';
+        ctx.strokeStyle = '#7a5a2a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 4, 0.2, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#7a5a2a';
+        ctx.beginPath();
+        ctx.moveTo(-7, 1);
+        ctx.lineTo(5, -1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawBossAttackHealth() {
+    const boss = state.boss;
+    if (!boss || !state.settings.attack) {
+      return;
+    }
+    const hits = boss.attackHits || 0;
+    const remaining = Math.max(0, 3 - hits);
+    ctx.save();
+    ctx.translate(boss.x, groundY - boss.h - 16);
+    for (let i = 0; i < 3; i += 1) {
+      ctx.fillStyle = i < remaining ? '#ffd352' : 'rgba(44,37,64,0.18)';
+      ctx.strokeStyle = 'rgba(44,37,64,0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc((i - 1) * 12, 0, 4.2, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function landKoala() {
@@ -3011,7 +3202,9 @@
       checked: false,
       stepPhase: 0,
       windup: windup,
-      charge: definition.charge + level.cycle * 6
+      charge: definition.charge + level.cycle * 6,
+      attackHits: 0,
+      attackFlash: 0
     };
     state.warningTimer = 0;
     state.shake = reduceMotion ? 0 : 11;
@@ -3152,6 +3345,7 @@
   function startCelebration() {
     const level = state.levelCache;
     state.mode = 'celebrating';
+    updateAttackUI();
     state.pendingEnd = 'level';
     state.endTimer = 2.0;
     state.confettiTimer = 0;
@@ -3221,6 +3415,13 @@
     updateKoala(dt);
     updateObstacles(dt);
     updateLeaves(dt);
+    updateProjectiles(dt);
+    if (state.attackCooldown > 0) {
+      state.attackCooldown = Math.max(0, state.attackCooldown - dt);
+      if (state.attackCooldown === 0) {
+        updateAttackUI();
+      }
+    }
 
     if (state.invincible > 0) {
       state.invincible = Math.max(0, state.invincible - dt);
@@ -3516,6 +3717,7 @@
     }
 
     drawLeaves();
+    drawProjectiles();
 
     if (state.boss) {
       const boss = state.boss;
@@ -3530,6 +3732,7 @@
         mode: boss.mode,
         pattern: boss.pattern
       });
+      drawBossAttackHealth();
     }
 
     drawKoalaCharacter();
@@ -3903,6 +4106,22 @@
     pauseButton.blur();
   });
 
+  if (attackButton) {
+    attackButton.addEventListener('pointerdown', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      Sound.ensure();
+      performAttack();
+    });
+    attackButton.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      Sound.ensure();
+      performAttack();
+      attackButton.blur();
+    });
+  }
+
   window.addEventListener('keydown', function (event) {
     const code = event.code;
     const targetIsButton = event.target && event.target.tagName === 'BUTTON';
@@ -4069,6 +4288,7 @@
       beginBossWarning: beginBossWarning,
       spawnBoss: spawnBoss,
       requestJump: requestJump,
+      performAttack: performAttack,
       selectAnimal: selectAnimal,
       deviceClass: DEVICE_CLASS,
       shellIsPortrait: function () {

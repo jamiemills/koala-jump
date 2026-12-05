@@ -40,6 +40,7 @@ The same host also serves the frozen original game at `/classic/`.
 - Trail tokens from collectibles, spendable in the Wardrobe on cosmetic hats.
 - Shareable score cards and a short first-run tutorial.
 - Device-aware layouts for iPhone, iPad and computer in portrait or landscape.
+- Optional on-screen Attack control: throw or spit at hazards, with three hits needed for a boss. Off by default.
 
 ## Animals
 
@@ -89,8 +90,22 @@ Ocean scenes cannot spawn land bosses. From cycle two onward bosses may need mor
 - Press **M** to mute.
 - Enter a name on the title screen to use on score cards and the leaderboard.
 - Use the **Screen** switch on the title screen to choose Auto, Portrait or Landscape.
+- Turn on **Attack** in Settings to show an on-screen ATTACK button. It removes normal hazards in one hit and chases a boss away after three.
 
 Collectibles are themed to the trail: gum leaves on land, shells on beaches and bubbles underwater. Collecting tokens fills the streak multiplier, and every 25 collectibles restores a heart when one is missing. A leaf/bubble/shell streak resets when you take a hit.
+
+## Attack (optional)
+
+**Attack is off by default.** Enable it in **Settings -> Attack button**.
+
+When enabled, an ATTACK button appears in the bottom-right corner while playing. Each press throws a seed or spits a bubble at the next hazard:
+
+- Normal hazards are removed in one hit.
+- A boss needs three successful hits to be chased away.
+- The button has a short cooldown and does not jump the character.
+- Jumping over a boss still works exactly as before.
+
+The attack is an optional assist and remains off for players who want the original jump-only challenge.
 
 ## Progression and scoring
 
@@ -143,6 +158,7 @@ Open **More -> Settings**, or **Pause -> Settings** while playing:
 - Volume slider with a loud default.
 - Sound on/off and a sound test.
 - Quality: Auto, Low, Medium or High. Lower quality reduces the rendering resolution for smoother performance.
+- Attack button toggle, off by default.
 - How to play tutorial, replayable at any time.
 - Reduced-motion preferences from the operating system are respected.
 

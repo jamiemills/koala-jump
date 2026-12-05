@@ -3035,3 +3035,75 @@ body.layout-landscape .panel--wide {
   padding: 6px 0 2px;
   background: linear-gradient(to top, rgba(255, 250, 240, 0.98) 66%, rgba(255, 250, 240, 0));
 }
+
+.attack-btn {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 7;
+  width: 76px;
+  height: 76px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--coral);
+  color: #fff8ee;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 6px 0 rgba(44, 37, 64, 0.26), 0 12px 26px rgba(20, 12, 30, 0.3);
+}
+
+.attack-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 rgba(44, 37, 64, 0.26);
+}
+
+.attack-btn.is-cooling {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+}
+
+.attack-btn.is-hidden {
+  display: none;
+}
+
+.attack-toggle {
+  flex: 0 0 auto;
+  min-width: 62px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 2px solid rgba(44, 37, 64, 0.28);
+  border-radius: 10px;
+  background: #fff8e7;
+  color: #6d5c4d;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.attack-toggle.is-on {
+  border-color: var(--ink);
+  background: var(--teal);
+  color: #fff8ee;
+}
+
+@media (max-height: 520px) {
+  .attack-btn {
+    width: 66px;
+    height: 66px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .attack-btn {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: 68px;
+    height: 68px;
+  }
+}

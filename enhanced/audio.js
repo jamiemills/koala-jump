@@ -323,6 +323,17 @@
     sfxTone(720, 920, 0.06, 'sine', 0.035);
   }
 
+  function attack() {
+    sfxTone(280, 760, 0.11, 'sawtooth', 0.055);
+    sfxTone(620, 1180, 0.08, 'triangle', 0.03, 0.01);
+    sfxNoise(0.07, 0.018, 'highpass', 1600, 0.7);
+  }
+
+  function bossHit() {
+    sfxTone(170, 64, 0.18, 'square', 0.075);
+    sfxNoise(0.14, 0.06, 'bandpass', 520, 0.9);
+  }
+
   function fanfare() {
     const context = ensureContext();
     if (!context) {
@@ -728,6 +739,8 @@
     roar: roar,
     bossHorn: bossHorn,
     click: click,
+    attack: attack,
+    bossHit: bossHit,
     fanfare: fanfare,
     victory: victory,
     gameOver: gameOver,
