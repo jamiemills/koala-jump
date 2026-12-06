@@ -1,6 +1,6 @@
 # Koala Jump
 
-Koala Jump is a kid-friendly Australian endless runner. Choose an Aussie animal, race through five animal-specific trails, collect gum leaves, bubbles or shells, jump over local hazards, and out-bounce a boss at the end of every level. The further you go, the harder the trails become.
+Koala Jump is a kid-friendly Australian endless runner. Choose an Aussie animal, race through five animal-specific trails, collect your animal's own trail pickups, jump over local hazards, and out-bounce a boss at the end of every level. The further you go, the harder the trails become.
 
 **Play the live game:** https://222894fb0a4c4da6.c5l2ubnmx35l.opentunnel.xyz
 
@@ -41,6 +41,8 @@ The same host also serves the frozen original game at `/classic/`.
 - Shareable score cards and a short first-run tutorial.
 - Device-aware layouts for iPhone, iPad and computer in portrait or landscape.
 - Optional on-screen Attack control: throw or spit at hazards, with three hits needed for a boss. Off by default.
+- Enemies throw low fireballs that can be jumped over or blocked with the optional attack; from level 4 they fire two at a time.
+- From level 6, enemies also lob explosives that land, fuse, and blow up. They can be jumped or defused with the attack.
 
 ## Animals
 
@@ -60,6 +62,22 @@ The same host also serves the frozen original game at `/classic/`.
 
 Koala is the default. Its first three levels are the original Uluru Sunset, Gum Tree Gully and Golden Coast, followed by two new koala trails. Every other animal has its own set of five unique backdrops.
 
+### Character pickups
+
+| Animal | Pickup |
+| --- | --- |
+| Koala | Gum leaves |
+| Kangaroo | Grass tufts |
+| Platypus | Bubbles |
+| Echidna | Ants |
+| Tasmanian Devil | Berries |
+| Wombat | Grass tufts |
+| Kookaburra | Feathers |
+| Emu | Seeds |
+| Quokka | Shells |
+| Bilby | Seeds |
+| Dolphin | Bubbles |
+
 ## Backdrops
 
 The scene roster spans iconic and lesser-known Australian environments, including:
@@ -74,6 +92,8 @@ The scene roster spans iconic and lesser-known Australian environments, includin
 All scenes are rendered procedurally from data-driven palettes, landforms, props, particles and lighting, with no shared backdrop scenes between animals.
 
 ## Bosses
+
+Enemies attack with low fireballs. They are telegraphed with an orange glow and can be jumped; the optional ATTACK button can also block them. From level 4 enemies fire two fireballs per volley, and from level 6 they also throw lobbed explosives that blow up after landing. Bosses fire volleys and throw explosives in later cycles too.
 
 Each level ends with a boss. Thirteen Australian species are in the shared pool, and each scene only spawns bosses that fit its habitat:
 
@@ -92,7 +112,7 @@ Ocean scenes cannot spawn land bosses. From cycle two onward bosses may need mor
 - Use the **Screen** switch on the title screen to choose Auto, Portrait or Landscape.
 - Turn on **Attack** in Settings to show an on-screen ATTACK button. It removes normal hazards in one hit and chases a boss away after three.
 
-Collectibles are themed to the trail: gum leaves on land, shells on beaches and bubbles underwater. Collecting tokens fills the streak multiplier, and every 25 collectibles restores a heart when one is missing. A leaf/bubble/shell streak resets when you take a hit.
+Each animal has its own pickup: koala gum leaves, kangaroo and wombat grass tufts, platypus and dolphin bubbles, echidna ants, Tasmanian devil berries, kookaburra feathers, emu and bilby seeds, and quokka shells. Pickups float low enough to collect while running without jumping. Every pickup is worth exactly one point and one trail token. Every 25 pickups restores a heart when one is missing; the pickup streak changes the sound pitch but does not add score.
 
 ## Attack (optional)
 
@@ -102,8 +122,9 @@ When enabled, an ATTACK button appears in the bottom-right corner while playing.
 
 - Normal hazards are removed in one hit.
 - A boss needs three successful hits to be chased away.
-- The button has a short cooldown and does not jump the character.
+- The button recharges over 3 seconds, shows the countdown, and does not jump the character.
 - Jumping over a boss still works exactly as before.
+- Attack projectiles can block enemy fireballs and defuse thrown explosives.
 
 The attack is an optional assist and remains off for players who want the original jump-only challenge.
 
@@ -112,7 +133,7 @@ The attack is an optional assist and remains off for players who want the origin
 Every run is endless until all three hearts are lost. Scores come from:
 
 - Clearing hazards.
-- Collecting tokens, with a streak multiplier up to x3.
+- Collecting your animal's pickups: 1 point each.
 - Close calls and near misses.
 - Boss clears, first-round boss clears, remaining hearts and no-hit levels.
 - Collecting every token in a level and completing full five-level cycles.
@@ -261,7 +282,7 @@ Example score:
 }
 ```
 
-Names are normalized and validated to 2-24 characters. The server applies rate limits, duplicate suppression, score plausibility checks and a kid-safe name blocklist. The database stores a hashed client/IP value only for rate limiting, never a raw IP.
+Names are normalized and validated to 2-24 characters; hashtags are allowed, for example `#1 Koala`. The server applies rate limits, duplicate suppression, score plausibility checks and a kid-safe name blocklist. The database stores a hashed client/IP value only for rate limiting, never a raw IP.
 
 ## Data and privacy
 

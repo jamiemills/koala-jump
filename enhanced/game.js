@@ -46,8 +46,8 @@
   const KOALA_WIDTH = 64;
   const KOALA_HEIGHT = 84;
   const KOALA_SCALE = 0.92;
-  const JUMP_VELOCITY = 1180;
-  const PORTRAIT_JUMP_VELOCITY = 1035;
+  const JUMP_VELOCITY = 1040;
+  const PORTRAIT_JUMP_VELOCITY = 900;
   const GRAVITY_HELD = 1850;
   const GRAVITY_RELEASED = 2300;
   const FALL_GRAVITY = 1700;
@@ -75,6 +75,8 @@
   if (layoutPreference !== 'auto' && layoutPreference !== 'portrait' && layoutPreference !== 'landscape') {
     layoutPreference = 'auto';
   }
+  const RUN_SPEED_SCALE = 0.8;
+
   const HAZARD_SIZE = {
     kangaroo: { w: 48, h: 68 },
     emu: { w: 38, h: 60 },
@@ -218,6 +220,9 @@
     obstacles: [],
     boss: null,
     projectiles: [],
+    fireballs: [],
+    bombs: [],
+    explosions: [],
     attackCooldown: 0,
     particles: [],
     popups: [],
@@ -413,29 +418,41 @@
   }
 
   function collectibleType() {
-    return (state.levelCache && state.levelCache.collectible) || 'leaf';
+    const animal = state.animal ? ANIMAL_BY_ID[state.animal] : null;
+    return (animal && animal.collectible) || (state.levelCache && state.levelCache.collectible) || 'leaf';
   }
 
   function collectibleName(type, count) {
     const kind = type || collectibleType();
-    if (kind === 'bubble') {
-      return count === 1 ? 'bubble' : 'bubbles';
-    }
-    if (kind === 'shell') {
-      return count === 1 ? 'shell' : 'shells';
-    }
-    return count === 1 ? 'leaf' : 'leaves';
+    const names = {
+      bubble: ['bubble', 'bubbles'],
+      shell: ['shell', 'shells'],
+      grass: ['grass tuft', 'grass tufts'],
+      ant: ['ant', 'ants'],
+      berry: ['berry', 'berries'],
+      feather: ['feather', 'feathers'],
+      seed: ['seed', 'seeds'],
+      flower: ['flower', 'flowers'],
+      leaf: ['leaf', 'leaves']
+    };
+    const pair = names[kind] || names.leaf;
+    return count === 1 ? pair[0] : pair[1];
   }
 
   function collectibleTitle() {
     const kind = collectibleType();
-    if (kind === 'bubble') {
-      return 'Bubbles';
-    }
-    if (kind === 'shell') {
-      return 'Shells';
-    }
-    return 'Leaves';
+    const titles = {
+      bubble: 'Bubbles',
+      shell: 'Shells',
+      grass: 'Grass Tufts',
+      ant: 'Ants',
+      berry: 'Berries',
+      feather: 'Feathers',
+      seed: 'Seeds',
+      flower: 'Flowers',
+      leaf: 'Leaves'
+    };
+    return titles[kind] || 'Leaves';
   }
 
   function hazardName(type) {
@@ -907,7 +924,7 @@
 
   function validPlayerName(name) {
     const count = Array.from(name).length;
-    return count >= 2 && count <= 24 && /^[\p{L}\p{N}\p{M} '_-]+$/u.test(name);
+    return count >= 2 && count <= 24 && /^[\p{L}\p{N}\p{M} '#_-]+$/u.test(name);
   }
 
   function commitPlayerName() {
@@ -949,7 +966,7 @@
   function levelSpeed(level, progress) {
     const base = isPortrait ? level.portraitBaseSpeed : level.baseSpeed;
     const max = isPortrait ? level.portraitMaxSpeed : level.maxSpeed;
-    return lerp(base, max, Math.pow(clamp(progress, 0, 1), 1.16));
+    return lerp(base, max, Math.pow(clamp(progress, 0, 1), 1.16)) * RUN_SPEED_SCALE;
   }
 
   function koalaHomeX() {
@@ -1306,6 +1323,9 @@
     state.obstacles.length = 0;
     state.boss = null;
     state.projectiles.length = 0;
+    state.fireballs.length = 0;
+    state.bombs.length = 0;
+    state.explosions.length = 0;
     state.attackCooldown = 0;
     state.particles.length = 0;
     state.popups.length = 0;
@@ -1580,7 +1600,11 @@
     const newBest = state.score > state.startBest || state.levelsCompleted > state.startBestLevels;
     const reason = state.gameOverReason === 'boss'
       ? 'The ' + boss.name.toLowerCase() + ' won that round.'
-      : 'A ' + hazardName(level.hazard) + ' caught you napping.';
+      : state.gameOverReason === 'explosion'
+        ? 'An explosive caught you napping.'
+        : state.gameOverReason === 'fireball'
+          ? 'A fireball caught you napping.'
+          : 'A ' + hazardName(level.hazard) + ' caught you napping.';
 
     const html = ''
       + '<div class="panel">'
@@ -2143,7 +2167,7 @@
       + '    <button class="quality-option" type="button" data-action="quality" data-quality="high">High</button>'
       + '  </div>'
       + '  <div class="settings-row">'
-      + '    <div class="settings-copy"><strong>Attack button</strong><span>Spit or throw at hazards. Bosses need three hits.</span></div>'
+      + '    <div class="settings-copy"><strong>Attack button</strong><span>One attack every 3 seconds. Bosses need three hits.</span></div>'
       + '    <button id="attack-toggle" class="attack-toggle' + (state.settings.attack ? ' is-on' : '') + '" type="button" data-action="toggle-attack" aria-pressed="' + state.settings.attack + '">' + (state.settings.attack ? 'On' : 'Off') + '</button>'
       + '  </div>'
       + '  <div class="actions">'
@@ -2564,13 +2588,15 @@
     attackButton.classList.toggle('is-cooling', cooling);
     attackButton.disabled = cooling;
     attackButton.setAttribute('aria-hidden', String(!visible));
+    attackButton.textContent = cooling ? Math.ceil(state.attackCooldown) + 's' : 'ATTACK';
+    attackButton.setAttribute('aria-label', cooling ? 'Attack cooling down' : 'Attack hazards in front of you');
   }
 
   function performAttack() {
     if (!state.settings.attack || state.mode !== 'playing' || state.attackCooldown > 0) {
       return;
     }
-    state.attackCooldown = 0.6;
+    state.attackCooldown = 3.0;
     const underwater = state.levelCache.physics === 'water';
     state.projectiles.push({
       x: koala.x + 34,
@@ -2603,6 +2629,56 @@
         continue;
       }
       let hit = false;
+      for (let b = state.bombs.length - 1; b >= 0; b -= 1) {
+        const bomb = state.bombs[b];
+        if (Math.abs(projectile.x - bomb.x) < 22 && Math.abs(projectile.y - (bomb.y - 4)) < 70) {
+          state.bombs.splice(b, 1);
+          state.score += 5;
+          state.popups.push({
+            x: bomb.x,
+            y: bomb.y - 18,
+            text: 'Defused!',
+            life: 0.9,
+            maxLife: 0.9,
+            size: 15,
+            color: '#ffd8a0'
+          });
+          spawnSparkles(bomb.x, bomb.y, 7, '#ffd8a0');
+          Sound.point();
+          updateHud(false);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
+      for (let f = state.fireballs.length - 1; f >= 0; f -= 1) {
+        const fireball = state.fireballs[f];
+        if (Math.abs(projectile.x - fireball.x) < 18 && Math.abs(projectile.y - fireball.y) < 18) {
+          state.fireballs.splice(f, 1);
+          state.score += 5;
+          state.popups.push({
+            x: fireball.x,
+            y: fireball.y - 10,
+            text: 'Blocked!',
+            life: 0.8,
+            maxLife: 0.8,
+            size: 15,
+            color: '#ffd8a0'
+          });
+          spawnSparkles(fireball.x, fireball.y, 7, '#ffd8a0');
+          Sound.point();
+          updateHud(false);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        state.projectiles.splice(i, 1);
+        continue;
+      }
       for (let j = state.obstacles.length - 1; j >= 0; j -= 1) {
         const obstacle = state.obstacles[j];
         if (projectileHitsObstacle(projectile, obstacle)) {
@@ -2657,6 +2733,233 @@
       if (hit) {
         state.projectiles.splice(i, 1);
       }
+    }
+  }
+
+  function spawnFireball(x, y, vx, source) {
+    state.fireballs.push({
+      x: x,
+      y: y,
+      vx: vx,
+      source: source,
+      phase: 0
+    });
+    Sound.fire();
+    spawnSparkles(x, y, 5, '#ffb26b');
+  }
+
+  function updateFireballs(dt) {
+    for (let i = state.fireballs.length - 1; i >= 0; i -= 1) {
+      const fireball = state.fireballs[i];
+      fireball.x += fireball.vx * dt;
+      fireball.phase += dt * 11;
+      if (fireball.x < -50) {
+        state.fireballs.splice(i, 1);
+        continue;
+      }
+      if (state.mode === 'playing' && state.invincible <= 0) {
+        const kx = koala.x - 22;
+        const ky = koala.y - 70;
+        const kw = 44;
+        const kh = 65;
+        if (fireball.x + 12 > kx && fireball.x - 12 < kx + kw && fireball.y + 12 > ky && fireball.y - 12 < ky + kh) {
+          state.fireballs.splice(i, 1);
+          loseHeart('fireball');
+          Sound.fireHit();
+          flashScreen();
+          spawnSparkles(fireball.x, fireball.y, 10, '#ffb26b');
+          state.shake = reduceMotion ? 0 : 12;
+        }
+      }
+    }
+  }
+
+  function spawnBomb(x, source) {
+    const targetX = koala.x + runRange(-18, 42);
+    const startY = groundY - 70;
+    const flight = 0.7;
+    const gravity = 1200;
+    const vx = (targetX - x) / flight;
+    const vy = (groundY - startY - 0.5 * gravity * flight * flight) / flight;
+    state.bombs.push({
+      x: x,
+      y: startY,
+      startY: startY,
+      vx: vx,
+      vy: vy,
+      gravity: gravity,
+      time: 0,
+      flight: flight,
+      fuse: 1.35,
+      targetX: targetX,
+      source: source,
+      landed: false,
+      phase: 0
+    });
+    Sound.bombThrow();
+  }
+
+  function explodeBomb(bomb) {
+    state.explosions.push({
+      x: bomb.x,
+      y: groundY,
+      life: 0.6,
+      maxLife: 0.6
+    });
+    Sound.explosion();
+    flashScreen();
+    state.shake = reduceMotion ? 0 : 18;
+    if (state.mode === 'playing' && state.invincible <= 0) {
+      const near = Math.abs(koala.x - bomb.x) < 95;
+      const low = koala.y > groundY - 70;
+      if (near && low) {
+        loseHeart('explosion');
+        Sound.fireHit();
+      }
+    }
+  }
+
+  function updateBombs(dt) {
+    for (let i = state.bombs.length - 1; i >= 0; i -= 1) {
+      const bomb = state.bombs[i];
+      bomb.time += dt;
+      bomb.phase += dt * 8;
+      if (bomb.time < bomb.flight && !bomb.landed) {
+        bomb.x += bomb.vx * dt;
+        bomb.y += bomb.vy * dt;
+        bomb.vy += bomb.gravity * dt;
+      } else if (!bomb.landed) {
+        bomb.x = bomb.targetX;
+        bomb.y = groundY;
+        bomb.landed = true;
+      }
+      if (bomb.time >= bomb.fuse) {
+        state.bombs.splice(i, 1);
+        explodeBomb(bomb);
+      }
+    }
+  }
+
+  function updateExplosions(dt) {
+    for (let i = state.explosions.length - 1; i >= 0; i -= 1) {
+      state.explosions[i].life -= dt;
+      if (state.explosions[i].life <= 0) {
+        state.explosions.splice(i, 1);
+      }
+    }
+  }
+
+  function drawBombs() {
+    for (let i = 0; i < state.bombs.length; i += 1) {
+      const bomb = state.bombs[i];
+      const fuseAlpha = 0.5 + 0.5 * Math.sin(bomb.phase * 2);
+      if (!bomb.landed) {
+        ctx.save();
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = '#ffd8a0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(bomb.targetX, groundY - 2, 26, 7, 0, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(bomb.x, bomb.y - 4);
+      ctx.fillStyle = '#3a3038';
+      ctx.strokeStyle = '#1e191e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff8a3d';
+      ctx.globalAlpha = 0.55 + fuseAlpha * 0.45;
+      ctx.beginPath();
+      ctx.arc(9, -10, 3.5 + fuseAlpha * 2, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffb347';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(5, -9);
+      ctx.quadraticCurveTo(10, -16, 14, -17);
+      ctx.stroke();
+      if (bomb.landed) {
+        ctx.strokeStyle = 'rgba(255,90,61,' + (0.25 + fuseAlpha * 0.5) + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 20 + fuseAlpha * 8, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawExplosions() {
+    for (let i = 0; i < state.explosions.length; i += 1) {
+      const explosion = state.explosions[i];
+      const t = 1 - explosion.life / explosion.maxLife;
+      const radius = 24 + t * 78;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - t) * 0.85;
+      const gradient = ctx.createRadialGradient(explosion.x, explosion.y - 16, 4, explosion.x, explosion.y - 16, radius);
+      gradient.addColorStop(0, '#fff5b8');
+      gradient.addColorStop(0.4, '#ffb347');
+      gradient.addColorStop(1, 'rgba(226,46,45,0)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(explosion.x, explosion.y - 16, radius, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,180,80,0.8)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(explosion.x, explosion.y, radius * 0.8, radius * 0.24, 0, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawFireCharge(x, y, phase) {
+    const pulse = 0.5 + 0.5 * Math.abs(Math.sin(phase * 8));
+    ctx.save();
+    ctx.globalAlpha = 0.35 + pulse * 0.45;
+    const gradient = ctx.createRadialGradient(x, y, 1, x, y, 15);
+    gradient.addColorStop(0, '#fff3b0');
+    gradient.addColorStop(0.45, '#ffb347');
+    gradient.addColorStop(1, 'rgba(226,46,45,0)');
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, 15, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFireballs() {
+    for (let i = 0; i < state.fireballs.length; i += 1) {
+      const fireball = state.fireballs[i];
+      const flicker = Math.sin(fireball.phase * 2) * 2;
+      ctx.save();
+      ctx.translate(fireball.x, fireball.y);
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = '#ff8a3d';
+      ctx.beginPath();
+      ctx.ellipse(13 + flicker, 1, 15, 6, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = '#ff5a3d';
+      ctx.beginPath();
+      ctx.ellipse(7, 0, 10, 5, 0, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 13);
+      glow.addColorStop(0, '#fff7c2');
+      glow.addColorStop(0.45, '#ffc24a');
+      glow.addColorStop(1, '#f04b35');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, TAU);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -2824,6 +3127,8 @@
         scale: scale,
         phase: randomSource() * TAU,
         variant: Math.floor(randomSource() * 3),
+        fireAtX: koala.x + runRange(150, Math.max(220, (viewWidth - koala.x) * 0.8)),
+        fireDone: false,
         scored: false,
         nearMissed: false
       });
@@ -2840,8 +3145,8 @@
     const count = 5 + Math.floor(randomSource() * 3);
     const spacing = 24;
     const baseX = viewWidth + 80;
-    const baseY = groundY - runRange(88, 148);
-    const arc = runRange(26, 52);
+    const baseY = groundY - runRange(34, 64);
+    const arc = runRange(6, 18);
     for (let i = 0; i < count; i += 1) {
       const offset = (i - (count - 1) / 2) / Math.max(1, count - 1);
       state.leafSpawned += 1;
@@ -2866,9 +3171,8 @@
     addWallet(1);
     state.leafStreak += 1;
     state.leafPeak = Math.max(state.leafPeak, state.leafStreak);
-    state.leafMultiplier = Math.min(3, 1 + Math.floor(state.leafStreak / 5) * 0.5);
-    const base = Math.min(15, 5 + state.levelCache.cycle);
-    const points = Math.round(base * state.leafMultiplier * (leaf.golden ? 5 : 1));
+    state.leafMultiplier = 1;
+    const points = 1;
     const kind = collectibleType();
     state.score += points;
     state.popups.push({
@@ -2899,7 +3203,7 @@
       if (Sound.heart) {
         Sound.heart();
       }
-      showBanner(kind === 'bubble' ? 'Sea snack' : kind === 'shell' ? 'Shell snack' : 'Leaf snack', 'HEART RESTORED', 'gold', 1200);
+      showBanner(kind === 'bubble' ? 'Sea snack' : 'Trail snack', 'HEART RESTORED', 'gold', 1200);
     }
     updateHud(false);
   }
@@ -2926,27 +3230,28 @@
     for (let i = 0; i < state.leafItems.length; i += 1) {
       const leaf = state.leafItems[i];
       const flutter = Math.sin(leaf.phase * 3) * 0.4;
+      const gold = leaf.golden;
       ctx.save();
       ctx.translate(leaf.x, leaf.y + Math.sin(leaf.phase * 2) * 4);
       if (kind === 'bubble') {
-        const radius = leaf.golden ? 11 : 8;
+        const radius = gold ? 11 : 8;
         ctx.globalAlpha = 0.85;
-        ctx.fillStyle = leaf.golden ? 'rgba(255,224,120,0.38)' : 'rgba(196,246,255,0.34)';
-        ctx.strokeStyle = leaf.golden ? 'rgba(255,205,76,0.9)' : 'rgba(164,232,248,0.9)';
+        ctx.fillStyle = gold ? 'rgba(255,224,120,0.38)' : 'rgba(196,246,255,0.34)';
+        ctx.strokeStyle = gold ? 'rgba(255,205,76,0.9)' : 'rgba(164,232,248,0.9)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, TAU);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = leaf.golden ? '#fff3bf' : '#eafdff';
+        ctx.fillStyle = gold ? '#fff3bf' : '#eafdff';
         ctx.beginPath();
         ctx.arc(-radius * 0.3, -radius * 0.35, radius * 0.24, 0, TAU);
         ctx.fill();
         ctx.globalAlpha = 1;
       } else if (kind === 'shell') {
         ctx.rotate(flutter * 0.6);
-        ctx.fillStyle = leaf.golden ? '#ffd75e' : '#f6d9b8';
-        ctx.strokeStyle = leaf.golden ? '#b98b2f' : '#a97c58';
+        ctx.fillStyle = gold ? '#ffd75e' : '#f6d9b8';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#a97c58';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(0, 7);
@@ -2963,10 +3268,103 @@
         ctx.moveTo(0, 5);
         ctx.lineTo(4, -4);
         ctx.stroke();
+      } else if (kind === 'grass') {
+        ctx.strokeStyle = gold ? '#b98b2f' : '#4f8d45';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        for (let blade = 0; blade < 4; blade += 1) {
+          ctx.beginPath();
+          ctx.moveTo(-9 + blade * 6, 7);
+          ctx.quadraticCurveTo(-6 + blade * 6, -4, -2 + blade * 6, -10);
+          ctx.stroke();
+        }
+        ctx.fillStyle = gold ? '#ffd75e' : '#8fce7f';
+        ctx.beginPath();
+        ctx.ellipse(3, -1, 9, 3, 0.3, 0, TAU);
+        ctx.fill();
+      } else if (kind === 'ant') {
+        ctx.fillStyle = gold ? '#ffd75e' : '#3d2e2a';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#1f1714';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(-5, 1, 3.4, 0, TAU);
+        ctx.arc(0, -1, 2.7, 0, TAU);
+        ctx.arc(5, -3, 2.2, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = gold ? '#b98b2f' : '#1f1714';
+        for (let leg = 0; leg < 3; leg += 1) {
+          ctx.beginPath();
+          ctx.moveTo(-1 + leg * 3, 0);
+          ctx.lineTo(-5 + leg * 4, 6);
+          ctx.stroke();
+        }
+      } else if (kind === 'berry') {
+        ctx.fillStyle = gold ? '#ffd75e' : '#c94f6d';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#7a2d44';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(0, 1, 7.5, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = gold ? '#fff3bf' : '#f5a8b8';
+        ctx.beginPath();
+        ctx.arc(-2, -2, 2.4, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = '#4f7c45';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(5, -12, 9, -9);
+        ctx.stroke();
+      } else if (kind === 'feather') {
+        ctx.rotate(flutter + 0.35);
+        ctx.fillStyle = gold ? '#ffd75e' : '#e8dcc2';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#8f7c62';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(0, 8);
+        ctx.quadraticCurveTo(-9, -2, 0, -11);
+        ctx.quadraticCurveTo(9, -2, 0, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.lineTo(0, -10);
+        ctx.stroke();
+      } else if (kind === 'seed') {
+        ctx.rotate(flutter * 0.5);
+        ctx.fillStyle = gold ? '#ffd75e' : '#c99a5b';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#7a5a35';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.5, 9, 0.25, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-3, -5);
+        ctx.lineTo(3, 4);
+        ctx.stroke();
+      } else if (kind === 'flower') {
+        const petal = gold ? '#ffd75e' : '#f6a6c1';
+        ctx.fillStyle = petal;
+        ctx.strokeStyle = gold ? '#b98b2f' : '#a95d78';
+        ctx.lineWidth = 1;
+        for (let p = 0; p < 5; p += 1) {
+          const a = p * (TAU / 5);
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * 5, Math.sin(a) * 5, 4, 2.6, a, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = gold ? '#fff3bf' : '#ffe28a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, TAU);
+        ctx.fill();
       } else {
         ctx.rotate(flutter);
-        ctx.fillStyle = leaf.golden ? '#ffd75e' : '#8fce7f';
-        ctx.strokeStyle = leaf.golden ? '#b98b2f' : '#4f7c45';
+        ctx.fillStyle = gold ? '#ffd75e' : '#8fce7f';
+        ctx.strokeStyle = gold ? '#b98b2f' : '#4f7c45';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.ellipse(0, 0, 9, 4.4, 0.2, 0, TAU);
@@ -2987,6 +3385,25 @@
       const obstacle = state.obstacles[i];
       obstacle.x -= speed * dt;
       obstacle.phase += dt * (5.2 + speed * 0.011);
+      if (!obstacle.fireDone && obstacle.x <= obstacle.fireAtX && obstacle.x > koala.x + 70) {
+        const normalFireballs = state.fireballs.filter(function (fireball) {
+          return fireball.source === 'enemy';
+        }).length;
+        const normalBombs = state.bombs.filter(function (bomb) {
+          return bomb.source === 'enemy';
+        }).length;
+        const canExplode = state.level > 5;
+        if (canExplode && normalBombs < 1 && randomSource() < 0.45) {
+          spawnBomb(obstacle.x - obstacle.w * 0.32, 'enemy');
+        } else {
+          const maxFireballs = state.level > 3 ? 4 : 2;
+          const volley = state.level > 3 ? 2 : 1;
+          for (let shot = 0; shot < volley && normalFireballs + shot < maxFireballs; shot += 1) {
+            spawnFireball(obstacle.x - obstacle.w * 0.32, groundY - 28 - shot * 18, -(360 + state.speed * 0.35), 'enemy');
+          }
+        }
+        obstacle.fireDone = true;
+      }
 
       if (!obstacle.nearMissed && Math.abs(obstacle.x - koala.x) < 34 && !koala.onGround) {
         const clearance = groundY - koala.y - obstacle.h;
@@ -3165,6 +3582,9 @@
     state.distance = levelGoal(level);
     state.boss = null;
     state.obstacles.length = 0;
+    state.fireballs.length = 0;
+    state.bombs.length = 0;
+    state.explosions.length = 0;
     state.obstacleTimer = Infinity;
     state.leafTimer = Infinity;
     state.bossRound = 1;
@@ -3202,9 +3622,11 @@
       checked: false,
       stepPhase: 0,
       windup: windup,
-      charge: definition.charge + level.cycle * 6,
+      charge: (definition.charge + level.cycle * 6) * 0.85,
       attackHits: 0,
-      attackFlash: 0
+      attackFlash: 0,
+      fireTimer: runRange(0.8, 1.1),
+      bombTimer: state.level > 5 ? runRange(2.0, 3.0) : Infinity
     };
     state.warningTimer = 0;
     state.shake = reduceMotion ? 0 : 11;
@@ -3327,6 +3749,30 @@
       }
     }
 
+    if (boss.mode !== 'enter') {
+      boss.fireTimer -= dt;
+      if (boss.fireTimer <= 0 && boss.x > koala.x + 90) {
+        const volley = state.level > 3 ? 2 : 1;
+        for (let shot = 0; shot < volley; shot += 1) {
+          spawnFireball(boss.x - boss.w * 0.42, groundY - 30 - shot * 18, -(380 + state.speed * 0.35), 'boss');
+        }
+        boss.fireTimer = level.cycle === 0 ? Infinity : Math.max(1.3, runRange(1.8, 2.8) - Math.min(1.0, level.cycle * 0.1));
+      }
+    }
+
+    if (boss.mode !== 'enter' && state.level > 5) {
+      boss.bombTimer -= dt;
+      if (boss.bombTimer <= 0) {
+        const bossBombs = state.bombs.filter(function (bomb) {
+          return bomb.source === 'boss';
+        }).length;
+        if (bossBombs < 2) {
+          spawnBomb(boss.x - boss.w * 0.32, 'boss');
+        }
+        boss.bombTimer = runRange(3.0, 4.5);
+      }
+    }
+
     if (boss.mode === 'charge' && !boss.checked && bossOverlappingHorizontally()) {
       boss.checked = true;
       if (!bossClearedByJump()) {
@@ -3416,9 +3862,13 @@
     updateObstacles(dt);
     updateLeaves(dt);
     updateProjectiles(dt);
+    updateFireballs(dt);
+    updateBombs(dt);
+    updateExplosions(dt);
     if (state.attackCooldown > 0) {
+      const before = Math.ceil(state.attackCooldown);
       state.attackCooldown = Math.max(0, state.attackCooldown - dt);
-      if (state.attackCooldown === 0) {
+      if (state.attackCooldown === 0 || Math.ceil(state.attackCooldown) !== before) {
         updateAttackUI();
       }
     }
@@ -3705,6 +4155,9 @@
     for (let i = 0; i < state.obstacles.length; i += 1) {
       const obstacle = state.obstacles[i];
       drawBilbyWarning(obstacle, ground);
+      if (!obstacle.fireDone && obstacle.x - obstacle.fireAtX < 100 && obstacle.x > koala.x) {
+        drawFireCharge(obstacle.x - obstacle.w * 0.25, ground - obstacle.h - 8 + Math.sin(state.time * 8) * 2, state.time);
+      }
       drawShadowFor(obstacle.x, ground, obstacle.w, 18, 0);
       Art.drawHazard(ctx, obstacle.type, {
         x: obstacle.x,
@@ -3718,6 +4171,9 @@
 
     drawLeaves();
     drawProjectiles();
+    drawFireballs();
+    drawBombs();
+    drawExplosions();
 
     if (state.boss) {
       const boss = state.boss;
@@ -3733,6 +4189,9 @@
         pattern: boss.pattern
       });
       drawBossAttackHealth();
+      if (boss.fireTimer < 0.55 && boss.mode !== 'enter') {
+        drawFireCharge(boss.x - boss.w * 0.42, ground - boss.h * 0.62 + Math.sin(state.time * 8) * 2, state.time);
+      }
     }
 
     drawKoalaCharacter();
@@ -4289,6 +4748,8 @@
       spawnBoss: spawnBoss,
       requestJump: requestJump,
       performAttack: performAttack,
+      spawnBomb: spawnBomb,
+      spawnFireball: spawnFireball,
       selectAnimal: selectAnimal,
       deviceClass: DEVICE_CLASS,
       shellIsPortrait: function () {

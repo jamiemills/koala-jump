@@ -334,6 +334,27 @@
     sfxNoise(0.14, 0.06, 'bandpass', 520, 0.9);
   }
 
+  function fire() {
+    sfxTone(320, 92, 0.22, 'sawtooth', 0.045);
+    sfxNoise(0.18, 0.028, 'bandpass', 900, 0.7);
+  }
+
+  function fireHit() {
+    sfxTone(140, 52, 0.26, 'sawtooth', 0.075);
+    sfxNoise(0.18, 0.06, 'lowpass', 500, 0.6);
+  }
+
+  function bombThrow() {
+    sfxTone(220, 84, 0.24, 'triangle', 0.05);
+    sfxNoise(0.1, 0.02, 'lowpass', 700, 0.6);
+  }
+
+  function explosion() {
+    sfxTone(90, 36, 0.55, 'sawtooth', 0.11);
+    sfxTone(180, 48, 0.35, 'square', 0.05);
+    sfxNoise(0.5, 0.12, 'lowpass', 320, 0.5);
+  }
+
   function fanfare() {
     const context = ensureContext();
     if (!context) {
@@ -741,6 +762,10 @@
     click: click,
     attack: attack,
     bossHit: bossHit,
+    fire: fire,
+    fireHit: fireHit,
+    bombThrow: bombThrow,
+    explosion: explosion,
     fanfare: fanfare,
     victory: victory,
     gameOver: gameOver,

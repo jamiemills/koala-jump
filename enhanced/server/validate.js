@@ -44,7 +44,7 @@ function cleanName(value) {
   if (length < 2 || length > 24) {
     return { ok: false, error: 'name must be 2-24 characters' };
   }
-  if (!/^[\p{L}\p{N}\p{M} '_-]+$/u.test(name)) {
+  if (!/^[\p{L}\p{N}\p{M} '#_-]+$/u.test(name)) {
     return { ok: false, error: 'name contains unsupported characters' };
   }
   if (/https?:|www\.|@|\.com|\.net|\.org/i.test(name)) {

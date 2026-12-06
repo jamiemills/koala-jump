@@ -9,6 +9,7 @@
       perkLabel: 'Gum Magnet',
       perkText: 'Leaves are pulled in from further away.',
       tagline: 'Eucalyptus expert and the original trail boss.',
+      collectible: 'leaf',
       accent: '#b7c0c7'
     },
     {
@@ -18,6 +19,7 @@
       perkLabel: 'Big Hop',
       perkText: 'Jumps a little higher than everyone else.',
       tagline: 'Born to bounce across the wide brown land.',
+      collectible: 'grass',
       accent: '#d08a58'
     },
     {
@@ -27,6 +29,7 @@
       perkLabel: 'Bill Glide',
       perkText: 'Hold to float down gently after a jump.',
       tagline: 'A river specialist with a famous duck bill.',
+      collectible: 'bubble',
       accent: '#a97c50'
     },
     {
@@ -36,6 +39,7 @@
       perkLabel: 'Spike Guard',
       perkText: 'The first hit in each level is ignored.',
       tagline: 'A spiky little digger with a very long snout.',
+      collectible: 'ant',
       accent: '#8c6a4a'
     },
     {
@@ -45,6 +49,7 @@
       perkLabel: 'Fearsome Growl',
       perkText: 'Bosses wind up more slowly, giving you more time.',
       tagline: 'Small, loud, and full of island attitude.',
+      collectible: 'berry',
       accent: '#5c4a4a'
     },
     {
@@ -54,6 +59,7 @@
       perkLabel: 'Boss Snack',
       perkText: 'Restores one heart at the start of every boss.',
       tagline: 'A round, sturdy burrower with cube-shaped poo.',
+      collectible: 'grass',
       accent: '#a67756'
     },
     {
@@ -63,6 +69,7 @@
       perkLabel: 'Feather Float',
       perkText: 'Hold in the air to hover briefly, once every few seconds.',
       tagline: 'The laughing voice of the bush.',
+      collectible: 'feather',
       accent: '#c8a26a'
     },
     {
@@ -72,6 +79,7 @@
       perkLabel: 'Long Stride',
       perkText: 'More forgiving timing when jumping and landing.',
       tagline: 'A huge flightless bird built for the long run.',
+      collectible: 'seed',
       accent: '#7d7568'
     },
     {
@@ -79,8 +87,9 @@
       name: 'Quokka',
       perk: 'golden-leaf',
       perkLabel: 'Golden Find',
-      perkText: 'Every twelfth collectible is golden and worth five times as much.',
+      perkText: 'Every twelfth collectible is golden.',
       tagline: 'The smiling island hopper from Western Australia.',
+      collectible: 'shell',
       accent: '#c99a62'
     },
     {
@@ -90,6 +99,7 @@
       perkLabel: 'Big Ears',
       perkText: 'Hazards shimmer with an early warning.',
       tagline: 'A big-eared desert night explorer.',
+      collectible: 'seed',
       accent: '#9b8b7a'
     },
     {
@@ -99,6 +109,7 @@
       perkLabel: 'Wave Rider',
       perkText: 'Jumps higher in ocean levels.',
       tagline: 'A clever ocean acrobat with a built-in sonar.',
+      collectible: 'bubble',
       accent: '#7fb3cf'
     }
   ];

@@ -101,6 +101,13 @@ test('weekly board returns recent scores', async function () {
   assert.ok(Array.isArray(body.entries));
 });
 
+test('hashtags are allowed in names', async function () {
+  const response = await post({ name: '#1 Koala', animal: 'koala', score: 1500, levels: 3, durationMs: 70000 });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.entry.name, '#1 Koala');
+});
+
 test('invalid payloads are rejected', async function () {
   const cases = [
     { name: 'A', animal: 'koala', score: 100, levels: 1, durationMs: 20000 },
